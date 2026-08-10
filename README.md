@@ -34,9 +34,9 @@ m2m.connect()
     let host = '127.0.0.1' 	        // using localhost
     //let host = '192.168.0.114' 	// using endpoint ip 
     
-    edge.createServer(port, host, (server) => {
+    edge.createServer(port, host, (server) => { // TCP
     // or   
-    //edge.server({port:port, host:host}, (server) => {
+    //edge.server({port:port, host:host, type:'udp4'}, (server) => { // UDP
 
       // publish resource
       server.publish('edge-voltage', (tcp) => { // using default 5 secs or 5000 ms polling interval
@@ -96,10 +96,11 @@ m2m.connect()
     let host = '127.0.0.1' 	        // using localhost
     //let host = '192.168.0.115' 	// using endpoint ip
         
-    let server = edge.server({port:port, host:host})
+    let server = edge.server({port:port, host:host}) // TCP
     // or
-    //let server = edge.createServer(port, host)
-    
+    //let server = edge.createServer(port, host) // TCP
+    //let server = edge.server({port:port, host:host, type:'udp4'}) // UDP
+
     // publish resource
     server.pub('edge-temperature', (tcp) => {
       let ts = tempSource()
@@ -141,9 +142,11 @@ m2m.connect()
 .then(console.log) // success
 .then(() => {
     // edge client 1 
-    let ec1 = new edge.client(8125) // access server using localhost
+    let ec1 = new edge.client(8125) // TCP, access server using localhost
+    //let ec1 = new edge.client({port:8125, ip:'127.0.0.1', type:'udp4'}) // UDP, access server using localhost
     // or
-    //let ec1 = new edge.client({port:8125, ip:'192.168.0.114'}) // access server using its endpoint ip
+    //let ec1 = new edge.client({port:8125, ip:'192.168.0.114'}) // TCP, access server using its endpoint ip
+     //let ec1 = new edge.client({port:8125, ip:'192.168.0.114', type:'udp4'}) // UDP, access server using its endpoint ip
 
     ec1.subscribe('edge-voltage', (data) => {
     // or
