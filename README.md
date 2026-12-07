@@ -81,7 +81,7 @@ async function main(){
   let host = '127.0.0.1' 	       
   //let host = '192.168.0.115' 	// using private ip 
 
-  let es = new edge.createServer({port:port, ip:host, type:'udp4'}) 
+  let es = new edge.server({port:port, ip:host, type:'udp4'}) 
 
   // pub resource using 'random-number' topic
   es.publish('random-number', (s) => { // s = udp socket
