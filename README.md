@@ -18,55 +18,41 @@ $ npm install m2m
 ```js
 const m2m = require('m2m')
 
-let edge = new m2m.Edge()
+let es = new m2m.Edge({name:'edge-server1', location:'Plant-1'})
+ 
+let serverMsg = 'node-m2m is amazing'
 
-// simulated voltage data source
-function voltageSource(){
-  return 50 + Math.floor(Math.random() * 10)
+// Generate a random number
+function genRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min
 }
 
-m2m.connect()
-.catch(console.log)
-.then(console.log) // success
-.then(() => {
-  
-    let port = 8125		        // must be open if using the endpoint ip
-    let host = '127.0.0.1' 	        // using localhost
-    //let host = '192.168.0.114' 	// using endpoint ip 
-    
-    edge.createServer(port, host, (server) => { // TCP
-    // or   
-    //edge.server({port:port, host:host, type:'udp4'}, (server) => { // UDP
+m2m.connect(async (result) => {
+console.log(result) // success
+  let port = 8125               // address port
+  let host = '127.0.0.1'        // localhost
+  //let host = '192.168.0.114'  // using private ip 
 
-      // publish resource
-      server.publish('edge-voltage', (tcp) => { // using default 5 secs or 5000 ms polling interval
-      // or
-      //server.pub('edge-voltage', (tcp) => { 
-         let vs = voltageSource()
-         tcp.send({port:port, topic:tcp.topic, type:'voltage', value:vs})
-      })
-
-      // common client read/write resource
-      server.dataSource('/machine-1', (tcp) => { // common resources both for client read and write method 
-        let data = { id:tcp.id, rootTopic:tcp.rootTopic, subTopic:tcp.subTopic }
-      
-        if(tcp.topic === '/machine-1/sensor-1'){
-          let rn = Math.floor(Math.random() * 200)
-          data.type = 'sensor-1'
-          data.value = rn 
-        }
-        else if(tcp.topic === '/machine-1/sensor-2'){
-          let rn = Math.floor(Math.random() * 400)
-          data.type = 'sensor-2'
-          data.value = rn 
-        }
-        else if(tcp.topic === '/machine-1' && tcp.payload){
-          data.type = tcp.payload.type
-          data.value = tcp.payload.value
-        }  
-        tcp.send(data)
-      })
+  es.createServer({port:port, ip:host, type:'tcp'}, (server) => { 
+    // pub resource using 'random-number' topic
+    server.publish('random-number', (s) => { // s = tcp socket
+      let rn = genRandomInt(15, 100)
+      s.send({id:s.id, topic:s.topic, value:rn, type:s.type}) 
     })
+
+    // read resource using 'read-server-msg' topic
+    server.read('read-server-msg', (s) => {
+      s.send({id:s.id, topic:s.topic, message:serverMsg}) 
+    })
+
+    // write resource using 'write-server-msg' topic
+    server.write('write-server-msg', (s) => {
+      if(s.payload){
+        serverMsg = s.payload.message
+      }	
+      s.send({id:s.id, topic:s.topic, message:serverMsg}) 
+    })
+  })
 })
 ```
 ### 2. Start your application.
@@ -80,49 +66,43 @@ $ node server.js
 ```js
 const m2m = require('m2m')
 
-let edge = new m2m.Edge()
+let edge = new m2m.Edge({name:'edge-server2', location:'Plant-2'})
 
-// simulated temperature data source
-function tempSource(){
-  return 20 + Math.floor(Math.random() * 4)
+// Generate a random number
+function genRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min
 }
 
-m2m.connect()
-.catch(console.log)
-.then(console.log) // success
-.then(() => {
-   
-    let port = 8126		        // must be open if using the endpoint ip
-    let host = '127.0.0.1' 	        // using localhost
-    //let host = '192.168.0.115' 	// using endpoint ip
-        
-    let server = edge.server({port:port, host:host}) // TCP
-    // or
-    //let server = edge.createServer(port, host) // TCP
-    //let server = edge.server({port:port, host:host, type:'udp4'}) // UDP
+async function main(){
+  let result = await m2m.connect()
+  console.log(result) 
 
-    // publish resource
-    server.pub('edge-temperature', (tcp) => {
-      let ts = tempSource()
-      tcp.polling = 10000	// set polling interval to 10000 ms or 10 secs instead of the default 5000 ms
-      tcp.send({port:port, topic:tcp.topic, type:'temperature', value:ts})
-    })
+  let port = 8126		        
+  let host = '127.0.0.1' 	       
+  //let host = '192.168.0.115' 	// using private ip 
 
-    // http get resource
-    server.get('/update-server-data/:id/new-data/:data', (req, res) => {
-      res.send({id:res.id, query:req.query, params:req.params})
-    })
+  let es = new edge.createServer({port:port, ip:host, type:'udp4'}) 
 
-    // http get resource
-    server.get('/device-state', (req, res) => {
-      res.send({id:res.id, path:res.path, query:req.query, params:req.params, state:'off'})
-    })
+  // pub resource using 'random-number' topic
+  es.publish('random-number', (s) => { // s = udp socket
+    let rn = genRandomInt(15, 100)
+    s.send({id:s.id, topic:s.topic, value:rn, type:s.type}) 
+  })
 
-    // http post resource
-    server.post('/machine-control/:id/actuator/:number/action/:state', (req, res) => {
-      res.send({id:res.id, path:res.path, query:req.query, params:req.params})
-    })   
-})
+  // http get resource using '/update-server-data/:id/new-data/:data' path
+  es.get('/update-server-data/:id/new-data/:data', (req, res) => {
+    res.send({id:res.id, query:req.query, params:req.params})
+  })
+
+  // http post resource using '/machine-control/:id/actuator/:number/action/:state' path
+  es.post('/machine-control/:id/actuator/:number/action/:state', (req, res) => {
+    if(req.body){
+      res.send({id:res.id, path:res.path, query:req.query, params:req.params, body:req.body})
+    }
+  })
+}
+
+main()
 ```
 ### 2. Start your application.
 ```js
@@ -133,63 +113,90 @@ $ node server.js
 
 ### 1. Save the code below as client.js in your client project directory.
 ```js
-const m2m = require('m2m') 
+const m2m = require('m2m')
 
-let edge = new m2m.Edge()
+let edge = new m2m.Edge({name:'edge-client1', location:'QA-Team'})
 
 m2m.connect()
 .catch(console.log)
-.then(console.log) // success
-.then(() => {
-    // edge client 1 
-    let ec1 = new edge.client(8125) // TCP, access server using localhost
-    //let ec1 = new edge.client({port:8125, ip:'127.0.0.1', type:'udp4'}) // UDP, access server using localhost
-    // or
-    //let ec1 = new edge.client({port:8125, ip:'192.168.0.114'}) // TCP, access server using its endpoint ip
-     //let ec1 = new edge.client({port:8125, ip:'192.168.0.114', type:'udp4'}) // UDP, access server using its endpoint ip
+.then(console.log) 
+.then(async () => {
 
-    ec1.subscribe('edge-voltage', (data) => {
-    // or
-    // ec1.sub('edge-voltage', (data) => {
-      console.log('edge server 1 edge-voltage', data)
-    })
+  let ec1 = new edge.client({ port:8125, ip:'127.0.0.1', type:'tcp'})
+  let ec2 = new edge.client({ port:8126, ip:'127.0.0.1', type:'udp4'}) 
 
-    ec1.read('/machine-1/sensor-1')
-    .then(console.log)
+  try{
+    let r1 = await ec1.read('read-server-msg')
+    console.log('ec1 result1', r1)
 
-    ec1.read('/machine-1/sensor-2')
-    .then(console.log)
+    let r2 = await ec1.write('write-server-msg', {message:'node-m2m is awesome'})
+    console.log('ec1 result2', r2)
 
-    ec1.write('/machine-1', {type:'root topic', value:350})
-    .then(console.log)
+    let r3 = await ec1.read('read-server-msg')
+    console.log('ec1 result3', r3)
+   }
+   catch(e){
+     console.error('ec1 error:', e.message)
+   }
+		
+  try{
+    let gr = await ec2.get('/update-server-data/320/new-data/'+JSON.stringify({pet:'cat', name:'Captain'})+'?name=Rv')
+    console.log('ec2 get result', gr)
 
-    // unsubscribe
-    setTimeout(() => {
-      ec1.unsub('edge-voltage')
-      .then(result => console.log(result.toString()))
-    }, 30000)
-})
-.then(() => {
-  // edge client 2
-  let ec2 = new edge.client({port:8126}) 
-  // or
-  //let ec2 = new edge.client(8126, '192.168.0.115') 
-  
-  ec2.subscribe('edge-temperature', (data) => {
-    console.log('edge server 2 edge-temperature', data)
+    let pr = await ec2.post('/machine-control/150/actuator/5/action/on?name=Ed', {id:200, state:'true'})
+    console.log('ec2 post result', pr)
+  }
+  catch(e){
+    console.error('ec2 error:', e.message)
+  }
+
+  // subscribe using a polling interval of 15 secs 
+  ec1.subscribe({topic:'random-number', pollInterval:15000}, (data) => {
+    if(data.error){
+      console.error('ec1 subscribe error:', data.error)
+      return
+    }
+    console.log('ec1 subscribe random-number', data)
   })
 
-  ec2.get('/update-server-data/320/new-data/'+JSON.stringify({pet:'cat', name:'Captain'})+'?name=Rv')
-  .then(console.log)
-  
-  ec2.post('/machine-control/150/actuator/5/action/on?name=Ed', {id:200, state:'true'})
-  .then(console.log)
+  // subscribe using the default polling interval of 5 secs
+  // using the shorthand sub instead of subscribe  
+  ec2.sub('random-number', (data) => {
+    if(data.error){
+      console.error('ec2 sub error:', data.error)
+      return
+    }
+    console.log('ec2 subscribe random-number', data)
+  })
 
-  // unsubscribe
-  setTimeout(() => {
-    ec2.unsub('edge-temperature')
-    .then(result => console.log(result.toString()))
-  }, 60000)
+  setTimeout(async () => {
+    /*try{
+    let result = await ec1.unsub('random-number')
+      console.log('ec1 unsub', result) // true if successful
+    }
+    catch(e){
+      console.error('ec1 unsub error:', e.message)
+    }*/
+
+    // or using an asynchronous callback for the result
+    ec1.unsubscribe('random-number', (result) => { 
+      if(result.error){
+        console.error('ec1 unsub error:', result.error)
+        return
+      }
+      console.log('ec1 unsub random-number', result) // true if successful
+    })
+  }, 25000)
+
+   setTimeout(async () => {
+     try{
+       let result = await ec2.unsub('random-number')
+       console.log('ec2 unsub random-number', result) 
+     }
+     catch(e){
+       console.error('ec2 unsub error:', e.message)
+     }
+  }, 45000)	
 })
 ```
 ### 2. Start your application.
@@ -199,36 +206,44 @@ $ node client.js
 
 ### The expected output should be similar as shown below.
 ```js
-$
+Connecting to m2m server: https://www.node-m2m.com
+
+********************************************
+   m2m ver: 2.5.7
+   os: linux
+   cpu type: x64
+   endpoint: edge
+   id: 9dc4ccbf (auto-generated)
+   m2m server: https://www.node-m2m.com 
+********************************************
 success
-{ subTopic: '/sensor-1', type: 'sensor-1', value: 168 }
-{ subTopic: '/sensor-2', type: 'sensor-2', value: 2 }
-{
-  rootTopic: '/machine-1',
-  subTopic: '',
-  type: 'root topic',
-  value: 350
-}
-{
+Edge server udp4 127.0.0.1:8126 ready: true
+Edge server tcp 127.0.0.1:8125 ready: true
+ec1 result1 { topic: 'read-server-msg', message: 'node-m2m is amazing' }
+ec1 result2 { topic: 'write-server-msg', message: 'node-m2m is awesome' }
+ec1 result3 { topic: 'read-server-msg', message: 'node-m2m is awesome' }
+ec2 get result {
   query: { name: 'Rv' },
   params: { id: '320', data: '{"pet":"cat","name":"Captain"}' }
 }
-{
+ec2 post result {
   path: '/machine-control/150/actuator/5/action/on?name=Ed',
   query: { name: 'Ed' },
-  params: { id: '150', number: '5', state: 'on' }
+  params: { id: '150', number: '5', state: 'on' },
+  body: { id: 200, state: 'true' }
 }
-...
-edge server 1 edge-voltage { port: 8125, topic: 'edge-voltage', type: 'voltage', value: 59 }
-true
-...
-edge server 2 edge-temperature {
-  port: 8126,
-  topic: 'edge-temperature',
-  type: 'temperature',
-  value: 21
-}
-true
+ec2 subscribe random-number { topic: 'random-number', value: 35, type: 'udp4' }
+ec1 subscribe random-number { topic: 'random-number', value: 31, type: 'tcp' }
+ec2 subscribe random-number { topic: 'random-number', value: 18, type: 'udp4' }
+ec2 subscribe random-number { topic: 'random-number', value: 37, type: 'udp4' }
+ec1 subscribe random-number { topic: 'random-number', value: 16, type: 'tcp' }
+ec2 subscribe random-number { topic: 'random-number', value: 82, type: 'udp4' }
+ec2 subscribe random-number { topic: 'random-number', value: 40, type: 'udp4' }
+ec1 unsub random-number true
+ec2 subscribe random-number { topic: 'random-number', value: 87, type: 'udp4' }
+ec2 subscribe random-number { topic: 'random-number', value: 29, type: 'udp4' }
+ec2 subscribe random-number { topic: 'random-number', value: 87, type: 'udp4' }
+ec2 unsub random-number true
 ```
 
 
