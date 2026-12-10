@@ -20,7 +20,7 @@ const m2m = require('m2m')
 
 let es = new m2m.Edge({name:'edge-server1', location:'Plant-1'})
  
-let serverMsg = 'node-m2m is amazing'
+let msg = 'node-m2m is amazing'
 
 // Generate a random number
 function genRandomInt(min, max) {
@@ -29,9 +29,9 @@ function genRandomInt(min, max) {
 
 m2m.connect(async (result) => {
 console.log(result) // success
-  let port = 8125               // address port
-  let host = '127.0.0.1'        // localhost
-  //let host = '192.168.0.114'  // using private ip 
+  let port = 8125
+  let host = '127.0.0.1'
+  //let host = '192.168.0.114'  // private ip 
 
   es.createServer({port:port, ip:host, type:'tcp'}, (server) => { 
     // pub resource using 'random-number' topic
@@ -42,15 +42,15 @@ console.log(result) // success
 
     // read resource using 'read-server-msg' topic
     server.read('read-server-msg', (s) => {
-      s.send({id:s.id, topic:s.topic, message:serverMsg}) 
+      s.send({id:s.id, topic:s.topic, message:msg}) 
     })
 
     // write resource using 'write-server-msg' topic
     server.write('write-server-msg', (s) => {
       if(s.payload){
-        serverMsg = s.payload.message
+        msg = s.payload.message
       }	
-      s.send({id:s.id, topic:s.topic, message:serverMsg}) 
+      s.send({id:s.id, topic:s.topic, message:msg}) 
     })
   })
 })
@@ -79,7 +79,7 @@ async function main(){
 
   let port = 8126		        
   let host = '127.0.0.1' 	       
-  //let host = '192.168.0.115' 	// using private ip 
+  //let host = '192.168.0.115' 	// private ip 
 
   let es = new edge.server({port:port, ip:host, type:'udp4'}) 
 
