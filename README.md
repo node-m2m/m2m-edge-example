@@ -18,7 +18,7 @@ $ npm install m2m
 ```js
 const m2m = require('m2m')
 
-let es = new m2m.Edge({name:'edge-server1', location:'Plant-1'})
+let edge = new m2m.Edge({name:'edge-server1', location:'Plant-1'})
  
 let msg = 'node-m2m is amazing'
 
@@ -33,20 +33,21 @@ console.log(result) // success
   let host = '127.0.0.1'
   //let host = '192.168.0.114'  // private ip 
 
-  es.createServer({port:port, ip:host, type:'tcp'}, (server) => { 
+  edge.createServer({port:port, ip:host, type:'tcp'}, (es) => {
+
     // pub resource using 'random-number' topic
-    server.publish('random-number', (s) => { // s = tcp socket
+    es.publish('random-number', (s) => { // s = tcp socket
       let rn = genRandomInt(15, 100)
       s.send({id:s.id, topic:s.topic, value:rn, type:s.type}) 
     })
 
     // read resource using 'read-server-msg' topic
-    server.read('read-server-msg', (s) => {
+    es.read('read-server-msg', (s) => {
       s.send({id:s.id, topic:s.topic, message:msg}) 
     })
 
     // write resource using 'write-server-msg' topic
-    server.write('write-server-msg', (s) => {
+    es.write('write-server-msg', (s) => {
       if(s.payload){
         msg = s.payload.message
       }	
